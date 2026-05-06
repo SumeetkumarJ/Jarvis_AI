@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}J.A.R.V.I.S. Chat{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/style.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="status-indicator">
+            <div class="status-light online"></div>
+            <span>J.A.R.V.I.S. Online</span>
+        </div>
+        <div class="conversation-info">
+            <h3>Conversation #{{ conversation.id }}</h3>
+            <button id="newChat" class="btn-secondary">
+                <i class="fas fa-plus"></i> New Chat
+            </button>
+        </div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+        <!-- Messages will be loaded here -->
+    </div>
+
+    <div class="chat-input-container">
+        <div class="voice-controls">
+            <button id="voiceBtn" class="voice-btn">
+                <i class="fas fa-microphone"></i>
+            </button>
+            <div class="voice-status" id="voiceStatus"></div>
+        </div>
+        <div class="input-group">
+            <input type="text" id="messageInput" placeholder="Ask J.A.R.V.I.S. anything..." autocomplete="off">
+            <button id="sendBtn" class="send-btn">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="conversationId" value="{{ conversation.id }}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/jarvis.js' %}"></script>
+{% endblock %}
