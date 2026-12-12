@@ -95,10 +95,10 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 OPENAI_WEB_SEARCH = enabled("OPENAI_WEB_SEARCH")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2")
-AI_PROVIDER = os.getenv("AI_PROVIDER", "auto").lower()
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3.5:4b")
+AI_PROVIDER = os.getenv("AI_PROVIDER", "ollama").lower()
 if AI_PROVIDER == "auto":
-    AI_PROVIDER = "openai" if OPENAI_API_KEY else "builtin"
+    AI_PROVIDER = "openai" if OPENAI_API_KEY else "ollama"
 if AI_PROVIDER not in ("builtin", "openai", "ollama"):
     raise ImproperlyConfigured("Unknown AI_PROVIDER")
 if AI_PROVIDER == "openai" and not OPENAI_API_KEY:

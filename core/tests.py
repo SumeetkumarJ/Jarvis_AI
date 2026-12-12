@@ -179,12 +179,78 @@ class ChatTests(TestCase):
         saved = self.client.get(f"/api/conversation/{pk}/").json()["conversation"]
         self.assertEqual(saved["messages"][-1]["sources"], result["sources"])
 
+    @override_settings(AI_PROVIDER="ollama", OLLAMA_MODEL="qwen3.5:4b")
+    @patch("core.ollama.httpx.post")
+    def test_local_answers_and_followups(self, post):
+        post.return_value.json.return_value = {"message": {"content": "Local answer"}}
+        data = ask(self.client, "Explain Python").json()
+        self.assertEqual(data["response"], "Local answer")
+        ask(self.client, "Give me an example", data["conversation_id"])
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["model"], "qwen3.5:4b")
+        self.assertFalse(payload["stream"])
+        self.assertFalse(payload["think"])
+        self.assertFalse(post.call_args.kwargs["trust_env"])
+        self.assertEqual(
+            [m["content"] for m in payload["messages"][1:]],
+            ["Explain Python", "Local answer", "Give me an example"],
+        )
+
+    @override_settings(AI_PROVIDER="ollama", OLLAMA_MODEL="qwen3.5:4b")
+    @patch("core.ollama.httpx.get")
+    def test_model_status(self, get):
+        for models, expected in [
+            ([], "missing"),
+            ([{"name": "qwen3.5:4b"}], "ready"),
+            ([{"name": "qwen3.5:2b"}], "missing"),
+        ]:
+            get.return_value.json.return_value = {"models": models}
+            self.assertEqual(self.client.get("/api/assistant/").json()["status"], expected)
+        get.side_effect = httpx.ConnectError("private error")
+        self.assertEqual(self.client.get("/api/assistant/").json()["status"], "offline")
+
+    @override_settings(AI_PROVIDER="ollama", OPENAI_API_KEY="unused")
+    @patch("core.ai_service.openai")
+    @patch("core.ollama.httpx.post")
+    def test_no_cloud_failover_or_error_in_history(self, post, cloud):
+        post.side_effect = httpx.ConnectError("private error")
+        result = ask(self.client, "Explain Python").json()
+        self.assertIn("offline", result["response"])
+        self.assertNotIn("private error", result["response"])
+        self.assertFalse(Message.objects.filter(include_in_context=True).exists())
+        self.assertEqual(ask(self.client, "3+4").json()["response"], "7")
+        self.assertEqual(post.call_count, 1)
+        cloud.assert_not_called()
+
     @override_settings(AI_PROVIDER="ollama")
-    @patch("core.ai_service.fetch")
-    def test_ollama(self, fetch):
-        fetch.return_value = {"message": {"content": "Local answer"}}
-        self.assertEqual(ask(self.client, "Explain Python").json()["response"], "Local answer")
-        self.assertFalse(fetch.call_args.kwargs["payload"]["stream"])
+    @patch("core.ollama.httpx.post")
+    def test_local_errors(self, post):
+        post.side_effect = httpx.ReadTimeout("private error")
+        self.assertIn("too long", ask(self.client, "Explain Python").json()["response"])
+        post.side_effect = httpx.HTTPStatusError(
+            "private error",
+            request=httpx.Request("POST", "http://localhost"),
+            response=httpx.Response(404),
+        )
+        self.assertIn("ollama pull", ask(self.client, "Explain Python").json()["response"])
+
+    @override_settings(
+        AI_PROVIDER="ollama", OLLAMA_URL="http://127.0.0.1:11434", OLLAMA_MODEL="qwen3.5:4b"
+    )
+    @patch("start.shutil.which", return_value="ollama")
+    @patch("start.subprocess.run")
+    @patch("core.ollama.model_status")
+    def test_launcher_only_pulls_missing_model(self, status, run, which):
+        from django.conf import settings
+
+        from start import prepare_ollama
+
+        status.side_effect = ["ready", "missing", "ready"]
+        prepare_ollama(settings, [])
+        run.assert_not_called()
+        prepare_ollama(settings, [])
+        self.assertEqual(run.call_args.args[0], ["ollama", "pull", "qwen3.5:4b"])
+        self.assertEqual(run.call_count, 1)
 
     @override_settings(AI_PROVIDER="openai")
     @patch("core.ai_service.fetch", side_effect=httpx.ReadTimeout("private error"))

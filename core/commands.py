@@ -110,7 +110,7 @@ def respond(message, conversation, now, *, wiki_questions=False):
             "I'm Jarvis. Try one of these:\n• Add task: Review my notes\n• Show my tasks"
             "\n• Complete task #1\n• What is 18% of 1250?\n• What time is it?"
             "\n• Weather in Bengaluru\n• Look up machine learning"
-            "\n\nFor general questions and follow-ups, connect an AI model in Settings."
+            "\n\nOpen Settings to check the AI connection for general questions and follow-ups."
         )
     if phrase in (
         "time",

@@ -41,7 +41,7 @@ async function api(path, method = 'GET', body) {
         method, mode: 'same-origin',
         headers: {'Content-Type': 'application/json', 'X-CSRFToken': $('#ask input').value},
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(95000),
+        signal: AbortSignal.timeout(200000),
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Request failed. Refresh the page and try again.');
@@ -162,6 +162,7 @@ $('#ask').onsubmit = async event => {
         reply.scrollIntoView({block:reply.offsetHeight > thread.clientHeight ? 'start' : 'nearest'});
         notice.textContent = '';
         if (data.tasks_changed) refreshTasks();
+        if ($('#localMode')) checkModel();
         if (audioButton.ariaPressed === 'true') speak(data.response);
     } catch (error) {
         item.remove();
@@ -207,7 +208,34 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !$('dialog[open]') && $('#app').classList.contains('expanded')) sidebar(false);
 });
 for (const button of document.querySelectorAll('.settings')) {
-    button.onclick = () => $('#preferences').showModal();
+    button.onclick = () => {
+        $('#preferences').showModal();
+        checkModel();
+    };
+}
+
+async function checkModel() {
+    const button = $('#checkModel');
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    let state;
+    try {
+        state = (await api('/api/assistant/')).status;
+    } catch { state = 'unknown'; }
+    const ready = state === 'ready';
+    $('#localMode').textContent = ready ? 'Ollama' : 'AI unavailable';
+    $('.mode').classList.toggle('unavailable', !ready);
+    $('#localStatus').textContent = {
+        ready: 'Model installed. The first reply may take longer while it loads.',
+        missing: 'Ollama is connected but the configured model is missing.',
+        offline: 'Jarvis could not connect to Ollama.',
+    }[state] || 'Unable to check the model. Refresh this page.';
+    $('#localHelp').hidden = ready;
+    button.disabled = false;
+}
+if ($('#checkModel')) {
+    $('#checkModel').onclick = checkModel;
+    checkModel();
 }
 
 async function refreshTasks() {

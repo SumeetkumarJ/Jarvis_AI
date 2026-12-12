@@ -6,6 +6,8 @@ from urllib.parse import quote
 import httpx
 from django.conf import settings
 
+from . import ollama
+
 
 @dataclass
 class Answer:
@@ -21,7 +23,6 @@ def fetch(url, *, payload=None, params=None, headers=None):
         json=payload,
         params=params,
         headers=headers,
-        trust_env=not url.startswith(settings.OLLAMA_URL + "/"),
         timeout=httpx.Timeout(75 if payload else 8, connect=5),
     )
     response.raise_for_status()
@@ -132,10 +133,16 @@ def ask_model(message, conversation, now):
             {"role": "user" if m.is_user else "assistant", "content": m.content[:3000]}
             for m in reversed(list(recent))
         ]
+    if settings.AI_PROVIDER == "ollama":
+        # Drop the oldest complete turns first on smaller local context windows.
+        while messages and sum(len(m["content"]) for m in messages) + len(message) > 10000:
+            messages = messages[2:]
     messages.append({"role": "user", "content": message})
     prompt = (
         "You are Jarvis, a helpful personal assistant. Answer directly in the user's language. "
         "Use prior turns for follow-ups. Be precise, clarify ambiguity, and admit uncertainty. "
+        "Keep everyday answers brief. For study questions give clear examples. When asked for "
+        "code, provide runnable code in fenced blocks. Use modern language versions, e.g. Python 3.12. "
         "Never claim to perform actions, set alarms, see private data or access a device. "
         "Task commands are handled separately by the app. Use plain text or simple Markdown. "
         f"Local date and time: {now.isoformat(timespec='minutes')}. "
@@ -145,16 +152,7 @@ def ask_model(message, conversation, now):
     else:
         prompt += "You have no live search. Don't invent current facts."
     if settings.AI_PROVIDER == "ollama":
-        result = fetch(
-            settings.OLLAMA_URL + "/api/chat",
-            payload={
-                "model": settings.OLLAMA_MODEL,
-                "stream": False,
-                "messages": [{"role": "system", "content": prompt}, *messages],
-                "options": {"num_predict": 3000},
-            },
-        )
-        answer = Answer(result["message"]["content"].strip())
+        answer = Answer(ollama.chat(prompt, messages))
     else:
         answer = openai(prompt, messages)
     if not answer.text:
@@ -165,7 +163,17 @@ def ask_model(message, conversation, now):
 def external(function, *args):
     try:
         return function(*args)
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, IndexError) as error:
+        if function == ask_model and settings.AI_PROVIDER == "ollama":
+            if isinstance(error, httpx.TimeoutException):
+                detail = "The local model took too long. Try a shorter request or a smaller model."
+            elif isinstance(error, httpx.ConnectError):
+                detail = "Ollama is offline. Start Ollama on the server and try again."
+            elif isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404:
+                detail = f"The model is missing. Run `ollama pull {settings.OLLAMA_MODEL}` on the server."
+            else:
+                detail = "Ollama couldn't answer. Check the model in Settings and the server's available memory."
+            return Answer(detail + " Tasks and calculations still work.", remember=False)
         if function == ask_model:
             return Answer(
                 f"I couldn't get an answer from {settings.AI_PROVIDER.title()}. "

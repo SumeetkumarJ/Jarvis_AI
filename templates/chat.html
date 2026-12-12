@@ -41,7 +41,7 @@
   <main data-id="{{ conversation.id|default:'' }}" class="{% if not conversation %}fresh{% endif %}">
     <header>
       <button class="icon" id="expand" aria-label="Open sidebar"><svg><use href="#menu"/></svg></button>
-      <button class="mode settings"><span></span>{% if provider == 'builtin' %}Built-in tools{% elif provider == 'ollama' %}Ollama{% else %}OpenAI{% endif %}<svg><use href="#chev"/></svg></button>
+      <button class="mode settings"><span></span>{% if provider == 'builtin' %}Built-in tools{% elif provider == 'ollama' %}<b id="localMode">Checking AI…</b>{% else %}OpenAI{% endif %}<svg><use href="#chev"/></svg></button>
       <button class="icon" id="audio" aria-label="Read replies aloud" aria-pressed="false" title="Read replies aloud"><svg><use href="#mute"/></svg></button>
       <button class="icon" id="delete" title="Delete chat" aria-label="Delete chat"><svg><use href="#trash"/></svg></button>
       <a class="icon" id="new" href="{% url 'chat_new' %}" aria-label="New chat"><svg><use href="#plus"/></svg></a>
@@ -80,8 +80,14 @@
   <label><input type="checkbox" id="wikiQuestions"> Answer topic questions with Wikipedia</label>
   <p>When enabled, “What is…”, “Who is…”, “Define…”, “Explain…” and “Tell me about…” send the topic to English Wikipedia for a summary.</p>
   <p>Built-in tools are active. For general questions, configure one option in the server’s <code>.env</code> and restart Django.</p>
-  <p><b>Local Ollama</b> · Run <code>ollama pull llama3.2</code>, start Ollama and set <code>AI_PROVIDER=ollama</code>.</p>
+  <p><b>Local Ollama</b> · Run <code>ollama pull qwen3.5:4b</code>, start Ollama and set <code>AI_PROVIDER=ollama</code>.</p>
   <p><b>OpenAI</b> · Set <code>AI_PROVIDER=openai</code> and <code>OPENAI_API_KEY</code>. API usage may cost money. Never paste a key in chat.</p>
+  {% elif provider == "ollama" %}
+  <p><b>Ollama · {{ model }}</b></p>
+  <p id="localStatus" role="status">Checking the model…</p>
+  <p id="localHelp" hidden>Start Ollama on the Django server and run <code>ollama pull {{ model }}</code>. You can still use tasks, calculations, weather and “Look up” commands.</p>
+  <button type="button" class="primary" id="checkModel">Check connection</button>
+  <p>General questions and recent context go to the server’s Ollama instance. Jarvis does not switch to OpenAI if Ollama is unavailable.</p>
   {% else %}
   <p>{{ provider|capfirst }} · {{ model }}{% if web_search %} · Web search enabled{% endif %}</p>
   <p>General questions and recent chat context go to the configured model. To change it, update the server’s <code>.env</code> and restart Django.</p>

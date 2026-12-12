@@ -4,9 +4,23 @@ A personal assistant built with Django. Type a question or dictate it, review th
 
 ![Jarvis on desktop](docs/jarvis.png)
 
-## Run locally
+## Start Jarvis with local AI
 
-Use Python 3.12 or 3.13. From the project directory on macOS or Linux, run
+Install Python 3.12 or 3.13 and [Ollama](https://ollama.com/download). Open Ollama once. From the project folder on macOS or Linux, run
+
+```bash
+python3 start.py
+```
+
+On Windows use `py start.py`. Open [Jarvis](http://127.0.0.1:8000/) when the terminal says the server is ready. Keep the terminal open and press Ctrl+C to stop.
+
+The launcher creates a private Python environment in `.venv`, installs dependencies, starts Ollama if needed, downloads [Qwen 3.5 4B](https://ollama.com/library/qwen3.5:4b) if missing, runs migrations and starts Django on localhost. The first run needs internet and about 3.3 GB for model weights plus room for dependencies. Later launches reuse the model. No OpenAI key is required by default.
+
+Open **Settings → Check connection** to see whether the model is installed. Try “Explain binary search in Python” followed by “Show me a worked example.” The first answer can take longer while Ollama loads the model into memory. If the machine runs low on memory, try a smaller model by setting `OLLAMA_MODEL=qwen3.5:2b` in `.env` and rerunning the launcher.
+
+### Manual development setup
+
+For a manual setup or just the built-in commands, create a virtual environment and run
 
 ```bash
 python3 -m venv .venv
@@ -16,9 +30,7 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-On Windows PowerShell, create the environment with `py -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`. Run the same three remaining commands.
-
-Open [localhost:8000](http://localhost:8000). The first run uses built-in tools. No Redis, API key, microphone or separate frontend build is required.
+On Windows PowerShell, create the environment with `py -m venv .venv` and activate it with `.\.venv\Scripts\Activate.ps1`. Run the same three remaining commands. Manual startup does not download or launch the model. Set `AI_PROVIDER=builtin` in `.env` for tools only.
 
 **Upgrading an existing checkout?** Back up your local database outside the repository before switching branches or pulling changes. Jarvis starts with a fresh `jarvis.sqlite3` and leaves old data out of the app. Previous guest conversations had no verified owner and are never automatically assigned to a new visitor.
 
@@ -33,27 +45,27 @@ Open [localhost:8000](http://localhost:8000). The first run uses built-in tools.
 | Complete task #1 | Completes your task with that number |
 | Weather in Kalaburagi | Gets current conditions from Open-Meteo |
 | Look up photosynthesis | Retrieves a short English Wikipedia extract with a source link |
-| Settings → Answer topic questions with Wikipedia | Enables automatic topic lookups for questions such as “Who was Ada Lovelace?” |
+| Built-in mode → Settings → Answer topic questions with Wikipedia | Enables automatic topic lookups for questions such as “Who was Ada Lovelace?” |
 | Shift + Enter | Adds a line without sending |
 | Speaker button | Toggles reading new replies aloud |
 
 Use **My tasks** to reopen or delete tasks. Deleting a conversation removes its messages and keeps your task list. Deleting a task does not erase mentions of it in past messages.
 
-## Enable general questions and follow-ups
+## Optional configuration
 
-Choose one provider. Copy `.env.example` to `.env` if you don't already have one. Edit the values in that file and restart Django. Keep secrets out of Git, chat and browser code.
+Ollama is the default. To override it, copy `.env.example` to `.env` if you don't already have one. Edit the values in that file and restart Django. Keep secrets out of Git, chat and browser code.
 
 ### Local model with Ollama
 
-Install [Ollama](https://ollama.com/download), start its desktop app or run `ollama serve`, then download a model with `ollama pull llama3.2`. Set these values in `.env`.
+Install [Ollama](https://ollama.com/download), start its desktop app or run `ollama serve`, then download a model with `ollama pull qwen3.5:4b`. Set these values in `.env`.
 
 ```dotenv
 AI_PROVIDER=ollama
-OLLAMA_MODEL=llama3.2
+OLLAMA_MODEL=qwen3.5:4b
 OLLAMA_URL=http://127.0.0.1:11434
 ```
 
-Check `ollama list` if there is no reply. The model name must match an installed model on the machine running Django. A local model needs enough memory and may take time to load.
+The launcher only manages the default localhost endpoint. For another server, start Ollama and install the model there yourself. Check `ollama list` if there is no reply. The model name must match an installed model on the machine running Django. A local model needs enough memory and may take time to load.
 
 ### OpenAI
 
@@ -66,9 +78,9 @@ OPENAI_MODEL=gpt-4.1-mini
 OPENAI_WEB_SEARCH=false
 ```
 
-Set `OPENAI_WEB_SEARCH=true` to let a compatible model use [web search](https://developers.openai.com/api/docs/guides/tools-web-search) for current information. Replies show returned citations. Model calls and searches may incur charges. With `AI_PROVIDER=auto`, a configured key enables OpenAI. Set `AI_PROVIDER=builtin` to explicitly disable language models.
+Set `OPENAI_WEB_SEARCH=true` to let a compatible model use [web search](https://developers.openai.com/api/docs/guides/tools-web-search) for current information. Replies show returned citations. Model calls and searches may incur charges. If you explicitly set `AI_PROVIDER=auto`, a configured key enables OpenAI and otherwise Ollama is selected. A failed local request never switches to OpenAI. Set `AI_PROVIDER=builtin` to explicitly disable language models.
 
-Try “Explain binary search in Python” followed by “Show me a worked example.” Each general question includes up to 12 recent eligible messages from that chat, capped at 3,000 characters each. Task commands and failed lookups are excluded. Answers can be incomplete or inaccurate. Jarvis cannot send emails, control devices or schedule background alarms.
+Each general question includes up to 12 recent eligible messages from that chat, capped at 3,000 characters each. Ollama also drops the oldest pairs to keep the user input and history within 10,000 characters. Task commands and failed lookups are excluded. Answers can be incomplete or inaccurate. Jarvis cannot send emails, control devices or schedule background alarms.
 
 ## Voice and data
 
@@ -85,7 +97,7 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-The tests use a separate database and simulated network services. The browser uses CSRF-protected HTTP requests. Clients with an existing session and chat can also use `/ws/chat/<id>/` with a matching origin. Both transports share authorization, storage and command handling.
+The tests use a separate database and simulated network services. For a live check, run the launcher and ask a follow-up referencing an earlier answer. The status indicator checks model availability without submitting a prompt. The browser uses CSRF-protected HTTP requests. Clients with an existing session and chat can also use `/ws/chat/<id>/` with a matching origin. Both transports share authorization, storage and command handling.
 
 The default configuration is for local development. Before hosting:
 

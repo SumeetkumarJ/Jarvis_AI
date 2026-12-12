@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .chat import ChatError, identify, owned_chat, parse, send
 from .models import Conversation, Task
+from .ollama import model_status
 
 
 def endpoint(*methods):
@@ -49,6 +50,13 @@ def chat_view(request, conversation_id=None):
             "pending": Task.objects.filter(**owner, completed=False).count(),
         },
     )
+
+
+@endpoint("GET")
+def assistant_status(request, owner):
+    if settings.AI_PROVIDER != "ollama":
+        return {"provider": settings.AI_PROVIDER}
+    return {"provider": "ollama", "status": model_status()}
 
 
 @endpoint("POST")
