@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.django-key
+*.sqlite3*
+dump.rdb
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+staticfiles/
+.DS_Store
+.ruff_cache/

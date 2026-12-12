@@ -1,358 +1,324 @@
-class JarvisAI {
-    constructor() {
-        this.conversationId = document.getElementById('conversationId')?.value || null;
-        this.chatMessages = document.getElementById('chatMessages');
-        this.messageInput = document.getElementById('messageInput');
-        this.sendBtn = document.getElementById('sendBtn');
-        this.voiceBtn = document.getElementById('voiceBtn');
-        this.voiceStatus = document.getElementById('voiceStatus');
-        this.newChatBtn = document.getElementById('newChat');
-        
-        this.recognition = null;
-        this.synth = window.speechSynthesis;
-        this.isListening = false;
-        
-        this.init();
-    }
-    
-    init() {
-        this.loadConversation();
-        this.bindEvents();
-        this.initSpeechRecognition();
-        this.initSpeechSynthesis();
-        this.typewriterEffect();
-        
-        // Welcome message
-        setTimeout(() => {
-            this.speak("J.A.R.V.I.S. online and ready, sir.");
-        }, 1000);
-    }
-    
-    bindEvents() {
-        if (this.sendBtn) this.sendBtn.addEventListener('click', () => this.sendMessage());
-        if (this.messageInput) {
-            this.messageInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    this.sendMessage();
-                }
-            });
-        }
-        if (this.voiceBtn) this.voiceBtn.addEventListener('click', () => this.toggleVoice());
-        if (this.newChatBtn) this.newChatBtn.addEventListener('click', () => this.newConversation());
-        
-        // Auto-focus input
-        if (this.messageInput) this.messageInput.focus();
-    }
-    
-    async loadConversation() {
-        if (!this.conversationId) return;
-        
-        try {
-            const response = await fetch(`/api/conversation/${this.conversationId}/`);
-            if (response.ok) {
-                const data = await response.json();
-                this.displayMessages(data.conversation.messages);
-            }
-        } catch (error) {
-            console.log('New conversation');
-        }
-    }
-    
-    displayMessages(messages) {
-        if (!this.chatMessages) return;
-        this.chatMessages.innerHTML = '';
-        messages.forEach(msg => {
-            this.addMessage(msg.content, msg.is_user, msg.timestamp);
-        });
-        this.scrollToBottom();
-    }
-    
-    async sendMessage() {
-        const message = this.messageInput?.value?.trim();
-        if (!message || !this.conversationId) return;
-        
-        // Add user message immediately
-        this.addMessage(message, true);
-        this.messageInput.value = '';
-        
-        // Disable input during AI response
-        if (this.messageInput) this.messageInput.disabled = true;
-        
-        try {
-            const response = await fetch('/api/response/', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    message: message,
-                    conversation_id: this.conversationId
-                })
-            });
-            
-            const data = await response.json();
-            if (data.response) {
-                this.addMessage(data.response, false);
-                this.speak(data.response);
-            } else {
-                this.addMessage("Sir, I apologize. Please try again.", false);
-            }
-        } catch (error) {
-            console.error('AI Error:', error);
-            this.addMessage("Sir, connectivity issue. Please check your internet.", false);
-        } finally {
-            // Re-enable input
-            if (this.messageInput) this.messageInput.disabled = false;
-            if (this.messageInput) this.messageInput.focus();
-        }
-    }
-    
-    addMessage(content, isUser, timestamp = new Date().toISOString()) {
-        if (!this.chatMessages) return;
-        
-        const messageDiv = document.createElement('div');
-        messageDiv.className = `message ${isUser ? 'user-message' : 'ai-message'}`;
-        
-        const time = new Date(timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-        
-        messageDiv.innerHTML = `
-            <div class="message-content">
-                <div class="message-bubble">${this.formatMessage(content)}</div>
-                <span class="message-time">${time}</span>
-            </div>
-        `;
-        
-        this.chatMessages.appendChild(messageDiv);
-        this.scrollToBottom();
-    }
-    
-    formatMessage(content) {
-        return content
-            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.*?)\*/g, '<em>$1</em>')
-            .replace(/`(.*?)`/g, '<code>$1</code>')
-            .replace(/\n/g, '<br>')
-            .replace(/https?:\/\/[^\s]+/g, '<a href="$&" target="_blank" style="color:#00d4ff;">$&</a>');
-    }
-    
-    scrollToBottom() {
-        if (this.chatMessages) {
-            this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
-        }
-    }
-    
-    // ✅ FIXED VOICE RECOGNITION (Complete)
-    initSpeechRecognition() {
-        if (!this.voiceBtn) return;
-        
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            console.log('❌ Speech recognition not supported');
-            this.voiceBtn.style.opacity = '0.5';
-            this.voiceBtn.title = 'Voice not supported';
-            return;
-        }
-        
-        this.recognition = new SpeechRecognition();
-        this.recognition.continuous = false;
-        this.recognition.interimResults = false;
-        this.recognition.lang = 'en-US';
-        
-        this.recognition.onstart = () => {
-            this.isListening = true;
-            this.voiceBtn.innerHTML = '<i class="fas fa-stop"></i>';
-            this.voiceBtn.classList.add('listening');
-            if (this.voiceStatus) {
-                this.voiceStatus.textContent = '🎤 Listening... Speak now!';
-                this.voiceStatus.className = 'voice-status listening';
-            }
-        };
-        
-        this.recognition.onresult = (event) => {
-            const transcript = event.results[0][0].transcript;
-            console.log('🎤 Heard:', transcript);
-            if (this.messageInput) {
-                this.messageInput.value = transcript;
-                this.messageInput.focus();
-                // Auto-send
-                setTimeout(() => this.sendMessage(), 800);
-            }
-        };
-        
-        this.recognition.onerror = (event) => {
-            console.error('Voice error:', event.error);
-            this.stopListening();
-            let errorMsg = 'Voice error occurred';
-            if (event.error === 'not-allowed') errorMsg = 'Microphone blocked';
-            if (event.error === 'no-speech') errorMsg = 'No speech detected';
-            if (event.error === 'network') errorMsg = 'Network error';
-            
-            if (this.voiceStatus) {
-                this.voiceStatus.textContent = `❌ ${errorMsg}`;
-                this.voiceStatus.className = 'voice-status error';
-                setTimeout(() => {
-                    this.voiceStatus.textContent = 'Click mic to speak';
-                    this.voiceStatus.className = 'voice-status';
-                }, 4000);
-            }
-        };
-        
-        this.recognition.onend = () => {
-            this.stopListening();
-        };
-        
-        console.log('✅ Voice recognition ready');
-    }
-    
-    toggleVoice() {
-        if (!this.recognition) {
-            alert('Voice not supported in this browser');
-            return;
-        }
-        
-        if (this.isListening) {
-            this.recognition.stop();
-        } else {
-            // Request mic permission
-            navigator.mediaDevices.getUserMedia({ audio: true })
-                .then(stream => {
-                    stream.getTracks().forEach(track => track.stop()); // Stop immediately
-                    this.recognition.start();
-                })
-                .catch(err => {
-                    console.error('Mic permission denied:', err);
-                    if (this.voiceStatus) {
-                        this.voiceStatus.textContent = '❌ Please allow microphone access';
-                        this.voiceStatus.className = 'voice-status error';
-                    }
-                });
-        }
-    }
-    
-    stopListening() {
-        if (this.recognition && this.isListening) {
-            this.recognition.stop();
-        }
-        this.isListening = false;
-        if (this.voiceBtn) {
-            this.voiceBtn.innerHTML = '<i class="fas fa-microphone"></i>';
-            this.voiceBtn.classList.remove('listening');
-        }
-        if (this.voiceStatus) {
-            this.voiceStatus.textContent = 'Click & speak';
-            this.voiceStatus.className = 'voice-status';
-        }
-    }
-    
-    // ✅ FIXED SPEECH SYNTHESIS
-    initSpeechSynthesis() {
-        if (!this.synth) {
-            console.log('Speech synthesis not supported');
-            return;
-        }
-        
-        // Pre-load voices
-        this.synth.onvoiceschanged = () => {
-            console.log('Voices loaded:', this.synth.getVoices().length);
-        };
-    }
-    
-    speak(text) {
-        if (!this.synth) return;
-        
-        // Cancel previous speech
-        this.synth.cancel();
-        
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.rate = 0.95;      // Natural speed
-        utterance.pitch = 1.05;      // Slightly higher (British)
-        utterance.volume = 0.9;
-        
-        // Prefer British voices
-        const voices = this.synth.getVoices();
-        const britishVoice = voices.find(voice => 
-            voice.lang.startsWith('en-GB') || 
-            voice.name.toLowerCase().includes('uk') ||
-            voice.name.toLowerCase().includes('british')
-        ) || voices.find(voice => voice.lang.startsWith('en'));
-        
-        if (britishVoice) {
-            utterance.voice = britishVoice;
-        }
-        
-        utterance.onend = () => {
-            console.log('Speech finished');
-        };
-        
-        utterance.onerror = (e) => {
-            console.error('Speech error:', e);
-        };
-        
-        this.synth.speak(utterance);
-        console.log('🔊 Speaking:', text.substring(0, 50) + '...');
-    }
-    
-    typewriterEffect() {
-        if (!this.chatMessages) return;
-        
-        const observer = new MutationObserver((mutations) => {
-            mutations.forEach((mutation) => {
-                if (mutation.type === 'childList') {
-                    const aiMessages = this.chatMessages.querySelectorAll('.ai-message:not(.typed)');
-                    aiMessages.forEach(msg => {
-                        const bubble = msg.querySelector('.message-bubble');
-                        if (bubble && !msg.classList.contains('typed')) {
-                            this.typeWriter(bubble, bubble.textContent);
-                            msg.classList.add('typed');
-                        }
-                    });
-                }
-            });
-        });
-        
-        observer.observe(this.chatMessages, { childList: true, subtree: true });
-    }
-    
-    typeWriter(element, text) {
-        element.innerHTML = '';
-        let i = 0;
-        
-        const type = () => {
-            if (i < text.length) {
-                element.innerHTML += text.charAt(i);
-                i++;
-                setTimeout(type, 25 + Math.random() * 15); // Natural typing
-            }
-        };
-        type();
-    }
-    
-    newConversation() {
-        if (confirm('Start new conversation? Unsaved chat will be lost.')) {
-            window.location.href = '/chat/';
-        }
-    }
-    
-    // Cleanup
-    destroy() {
-        if (this.recognition) this.recognition.stop();
-        if (this.synth) this.synth.cancel();
-    }
+'use strict';
+const $ = selector => document.querySelector(selector);
+const main = $('main');
+const thread = $('#thread');
+const promptBox = $('#prompt');
+const notice = $('#notice');
+const language = $('#language');
+const audioButton = $('#audio');
+const mic = $('#voice');
+const wikiQuestions = $('#wikiQuestions');
+let chatId = main.dataset.id || null;
+let busy = false;
+let listening = false;
+let loaded = !chatId;
+
+function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
 }
 
-// ✅ GLOBAL INITIALIZATION
-let jarvis = null;
+function icon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', '#' + name);
+    svg.append(use);
+    return svg;
+}
 
-document.addEventListener('DOMContentLoaded', () => {
-    jarvis = new JarvisAI();
-    
-    // Cleanup on page unload
-    window.addEventListener('beforeunload', () => {
-        if (jarvis) jarvis.destroy();
+function iconButton(label, name) {
+    const button = element('button', '', 'icon');
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.append(icon(name));
+    return button;
+}
+
+async function api(path, method = 'GET', body) {
+    const response = await fetch(path, {
+        method, mode: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': $('#ask input').value},
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(95000),
     });
-});
-
-// PWA Service Worker
-if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js')
-        .catch(err => console.log('SW registration failed'));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Request failed. Refresh the page and try again.');
+    return data;
 }
+
+function safeLink(label, address) {
+    try {
+        const url = new URL(address);
+        if (['https:', 'http:'].includes(url.protocol)) {
+            const link = element('a', label);
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            return link;
+        }
+    } catch { /* Render invalid links as text. */ }
+    return document.createTextNode(label);
+}
+
+// Build text nodes even for code samples, persisted replies and provider citations.
+function formatReply(parent, text) {
+    const tokens = /\x60\x60\x60[^\n\x60]*\n([\s\S]*?)\x60\x60\x60|\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
+    let pos = 0;
+    for (const match of text.matchAll(tokens)) {
+        parent.append(text.slice(pos, match.index));
+        if (match[1] !== undefined) parent.append(element('pre', match[1]));
+        else if (match[2]) parent.append(element('code', match[2]));
+        else if (match[3]) parent.append(element('strong', match[3]));
+        else parent.append(safeLink(match[4], match[5]));
+        pos = match.index + match[0].length;
+    }
+    parent.append(text.slice(pos));
+}
+
+function addMessage({content, is_user, timestamp, sources = []}) {
+    const item = element('article');
+    if (is_user) {
+        item.className = 'mine';
+        item.textContent = content;
+    } else {
+        const author = element('div', '', 'author');
+        const time = new Date(timestamp).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+        const copy = iconButton('Copy reply', 'copy');
+        copy.onclick = async () => {
+            try {
+                await navigator.clipboard.writeText(content);
+                copy.replaceChildren(icon('check'));
+                setTimeout(() => copy.replaceChildren(icon('copy')), 1500);
+            } catch { notice.textContent = 'Select the reply to copy it manually.'; }
+        };
+        author.append($('.brand img').cloneNode(), 'Jarvis', element('time', time), copy);
+        item.append(author);
+        formatReply(item, content);
+        if (sources.length) {
+            const links = element('div', '', 'sources');
+            for (const source of sources) links.append(safeLink(source.title, source.url));
+            item.append(links);
+        }
+    }
+    thread.append(item);
+    return item;
+}
+
+function updateComposer() {
+    promptBox.style.height = 'auto';
+    promptBox.style.height = Math.min(150, promptBox.scrollHeight) + 'px';
+    $('#send').disabled = !loaded || busy || listening || !promptBox.value.trim();
+    $('#delete').disabled = busy;
+    mic.disabled = !recognition || busy || !loaded;
+}
+
+function recent(title) {
+    const url = '/chat/' + chatId + '/';
+    history.replaceState(null, '', url);
+    $('#empty')?.remove();
+    $('#history [aria-current]')?.remove();
+    const link = element('a', '', 'row');
+    link.href = url;
+    link.setAttribute('aria-current', 'page');
+    link.append(icon('chat'), element('span', title));
+    $('#history').prepend(link);
+}
+
+async function loadChat() {
+    if (!chatId) return;
+    notice.textContent = 'Loading chat…';
+    try {
+        const data = await api('/api/conversation/' + chatId + '/');
+        for (const message of data.conversation.messages) addMessage(message);
+        loaded = true;
+        thread.scrollTop = thread.scrollHeight;
+        notice.textContent = '';
+    } catch { notice.textContent = 'Could not load this chat. Refresh or start a new chat.'; }
+    updateComposer();
+}
+
+$('#ask').onsubmit = async event => {
+    event.preventDefault();
+    const message = promptBox.value.trim();
+    if (!message || busy || listening || !loaded) return;
+    busy = true;
+    main.classList.remove('fresh');
+    const item = addMessage({content:message, is_user:true});
+    thread.scrollTop = thread.scrollHeight;
+    promptBox.value = '';
+    promptBox.readOnly = true;
+    notice.textContent = 'Jarvis is thinking…';
+    updateComposer();
+    try {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const data = await api('/api/response/', 'POST', {
+            message, conversation_id:chatId, timezone, wiki_questions:wikiQuestions?.checked,
+        });
+        chatId = data.conversation_id;
+        recent(data.title);
+        const reply = addMessage({...data, content:data.response});
+        reply.scrollIntoView({block:reply.offsetHeight > thread.clientHeight ? 'start' : 'nearest'});
+        notice.textContent = '';
+        if (data.tasks_changed) refreshTasks();
+        if (audioButton.ariaPressed === 'true') speak(data.response);
+    } catch (error) {
+        item.remove();
+        if (!chatId) main.classList.add('fresh');
+        promptBox.value = message;
+        notice.textContent = error.message + ' Your message is back in the editor.';
+    } finally {
+        busy = false;
+        promptBox.readOnly = false;
+        updateComposer();
+        promptBox.focus({preventScroll:true});
+    }
+};
+promptBox.oninput = updateComposer;
+promptBox.onkeydown = event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        $('#ask').requestSubmit();
+    }
+};
+for (const button of document.querySelectorAll('[data-prompt]')) {
+    button.onclick = () => {
+        promptBox.value = button.dataset.prompt;
+        updateComposer();
+        promptBox.focus();
+    };
+}
+$('#delete').onclick = async () => {
+    if (!chatId || busy || !confirm('Delete this chat and all its messages? Your tasks will stay.')) return;
+    try {
+        await api('/api/conversation/' + chatId + '/', 'DELETE');
+        location.replace('/chat/');
+    } catch (error) { notice.textContent = error.message; }
+};
+
+function sidebar(open) {
+    $('#app').classList.toggle('expanded', open);
+    $('#app').classList.toggle('collapsed', !open);
+}
+$('#expand').onclick = () => sidebar(true);
+$('#collapse').onclick = $('#shade').onclick = () => sidebar(false);
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('dialog[open]') && $('#app').classList.contains('expanded')) sidebar(false);
+});
+for (const button of document.querySelectorAll('.settings')) {
+    button.onclick = () => $('#preferences').showModal();
+}
+
+async function refreshTasks() {
+    try {
+        const {tasks} = await api('/api/tasks/');
+        $('#count').textContent = tasks.filter(t => !t.completed).length;
+        $('#list').replaceChildren();
+        if (!tasks.length) $('#list').append(element('p', 'No tasks yet.'));
+        for (const task of tasks) {
+            const row = element('div', '', 'task');
+            const checkbox = element('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = task.completed;
+            checkbox.id = 'task-' + task.id;
+            const label = element('label', task.title);
+            label.htmlFor = checkbox.id;
+            const remove = iconButton('Delete task', 'trash');
+            checkbox.onchange = () => changeTask(task.id, 'PATCH', {completed:checkbox.checked});
+            remove.onclick = () => {
+                if (confirm('Delete this task?')) changeTask(task.id, 'DELETE');
+            };
+            row.append(checkbox, label, remove);
+            $('#list').append(row);
+        }
+    } catch { $('#taskError').textContent = 'Could not load tasks.'; }
+}
+async function changeTask(id, method, data) {
+    $('#taskError').textContent = '';
+    try {
+        await api('/api/tasks/' + (id ? id + '/' : ''), method, data);
+        if (!id) $('#taskForm').reset();
+    } catch (error) { $('#taskError').textContent = error.message; }
+    await refreshTasks();
+}
+$('#openTasks').onclick = () => {
+    $('#tasks').showModal();
+    refreshTasks();
+};
+$('#taskForm').onsubmit = event => {
+    event.preventDefault();
+    changeTask(null, 'POST', {title:$('#taskForm input').value});
+};
+
+// Voice is opt-in. A transcript is always editable before sending.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const recognition = Recognition && window.isSecureContext ? new Recognition() : null;
+if (!recognition) mic.title = 'Dictation needs a supported browser on localhost or HTTPS.';
+else {
+    recognition.onresult = event => {
+        promptBox.value = (promptBox.value + ' ' + event.results[0][0].transcript).trim();
+        notice.textContent = 'Review the transcript, then send.';
+        promptBox.focus();
+    };
+    recognition.onerror = event => {
+        notice.textContent = event.error === 'not-allowed' ? 'Allow microphone access to dictate.' :
+            'Dictation stopped. Please try again or type your message.';
+    };
+    recognition.onend = () => {
+        listening = false;
+        mic.classList.remove('listening');
+        mic.setAttribute('aria-label', 'Dictate a message');
+        if (notice.textContent === 'Listening…') notice.textContent = '';
+        updateComposer();
+    };
+    mic.onclick = () => {
+        if (listening) return recognition.stop();
+        window.speechSynthesis?.cancel();
+        recognition.lang = language.value;
+        try { recognition.start(); }
+        catch { notice.textContent = 'Could not start dictation.'; return; }
+        listening = true;
+        mic.classList.add('listening');
+        mic.setAttribute('aria-label', 'Stop dictation');
+        notice.textContent = 'Listening…';
+        updateComposer();
+    };
+}
+function speak(text) {
+    try {
+        speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = language.value;
+        speechSynthesis.speak(utterance);
+    } catch { notice.textContent = 'Voice playback unavailable.'; }
+}
+audioButton.disabled = !window.speechSynthesis;
+audioButton.onclick = () => {
+    const enabled = audioButton.ariaPressed !== 'true';
+    audioButton.ariaPressed = String(enabled);
+    audioButton.title = enabled ? 'Mute replies' : 'Read replies aloud';
+    audioButton.replaceChildren(icon(enabled ? 'sound' : 'mute'));
+    if (!enabled) speechSynthesis.cancel();
+};
+try {
+    if (wikiQuestions) {
+        const syncWiki = () => {
+            $('footer button').textContent = wikiQuestions.checked ? 'Wikipedia answers on' : 'Enable Wikipedia answers';
+        };
+        wikiQuestions.checked = localStorage.getItem('jarvis-wiki') === 'true';
+        syncWiki();
+        wikiQuestions.onchange = () => {
+            syncWiki();
+            localStorage.setItem('jarvis-wiki', wikiQuestions.checked);
+        };
+    }
+    language.value = localStorage.getItem('jarvis-language') || 'en-IN';
+    language.onchange = () => localStorage.setItem('jarvis-language', language.value);
+} catch { /* Storage is optional. */ }
+window.addEventListener('pagehide', () => {
+    if (listening) recognition.abort();
+    window.speechSynthesis?.cancel();
+});
+updateComposer();
+loadChat();

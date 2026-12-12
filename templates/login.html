@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<form class="login" method="post">
+  {% csrf_token %}
+  <h1>Sign in to Jarvis</h1>
+  {{ form.as_p }}
+  <button class="primary">Sign in</button>
+</form>
+{% endblock %}

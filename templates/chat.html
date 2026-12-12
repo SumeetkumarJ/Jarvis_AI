@@ -1,50 +1,101 @@
 {% extends 'base.html' %}
 {% load static %}
-
-{% block title %}J.A.R.V.I.S. Chat{% endblock %}
-
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/style.css' %}">
-{% endblock %}
-
 {% block content %}
-<div class="chat-container">
-    <div class="chat-header">
-        <div class="status-indicator">
-            <div class="status-light online"></div>
-            <span>J.A.R.V.I.S. Online</span>
-        </div>
-        <div class="conversation-info">
-            <h3>Conversation #{{ conversation.id }}</h3>
-            <button id="newChat" class="btn-secondary">
-                <i class="fas fa-plus"></i> New Chat
-            </button>
-        </div>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M8 19a5 5 0 1 1 .4-10A6 6 0 0 1 20 12a4 4 0 0 1-2 7Z"/><path d="M3 4l1 1m4-3v2m-7 5h2"/></symbol>
+  <symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M9 7h6m-6 5h.5m5 0h.5m-6 5h.5m5 0h.5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M5 17a9 9 0 1 1 4 3l-6 1Z"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5q0-2-3-2H6q-3 0-3 3v6q0 3 2 3"/></symbol>
+</svg>
+<div id="app">
+  <aside id="sidebar" aria-label="Workspace">
+    <div class="brand"><img src="{% static 'images/mark.svg' %}" alt="">JARVIS
+      <button class="icon" id="collapse" aria-label="Close sidebar"><svg><use href="#menu"/></svg></button>
     </div>
-
-    <div class="chat-messages" id="chatMessages">
-        <!-- Messages will be loaded here -->
+    <a class="primary" href="{% url 'chat_new' %}"><svg><use href="#plus"/></svg>New chat</a>
+    <button class="row" id="openTasks"><svg><use href="#check"/></svg>My tasks <span id="count">{{ pending }}</span></button>
+    <h2>Recent chats</h2>
+    <nav id="history" aria-label="Recent chats">
+      {% for chat in chats %}
+      <a class="row" href="{% url 'chat' chat.id %}" {% if chat == conversation %}aria-current="page"{% endif %}><svg><use href="#chat"/></svg><span>{{ chat.title }}</span></a>
+      {% empty %}<p id="empty">Your conversations will appear here.</p>{% endfor %}
+    </nav>
+    <div class="bottom">
+      <button class="row settings"><svg><use href="#sliders"/></svg>Settings</button>
+      {% if user.is_authenticated %}<form action="{% url 'logout' %}" method="post">{% csrf_token %}<button class="row">Sign out · {{ user.username }}</button></form>{% endif %}
     </div>
-
-    <div class="chat-input-container">
-        <div class="voice-controls">
-            <button id="voiceBtn" class="voice-btn">
-                <i class="fas fa-microphone"></i>
-            </button>
-            <div class="voice-status" id="voiceStatus"></div>
-        </div>
-        <div class="input-group">
-            <input type="text" id="messageInput" placeholder="Ask J.A.R.V.I.S. anything..." autocomplete="off">
-            <button id="sendBtn" class="send-btn">
-                <i class="fas fa-paper-plane"></i>
-            </button>
-        </div>
+  </aside>
+  <button id="shade" aria-label="Dismiss sidebar"></button>
+  <main data-id="{{ conversation.id|default:'' }}" class="{% if not conversation %}fresh{% endif %}">
+    <header>
+      <button class="icon" id="expand" aria-label="Open sidebar"><svg><use href="#menu"/></svg></button>
+      <button class="mode settings"><span></span>{% if provider == 'builtin' %}Built-in tools{% elif provider == 'ollama' %}Ollama{% else %}OpenAI{% endif %}<svg><use href="#chev"/></svg></button>
+      <button class="icon" id="audio" aria-label="Read replies aloud" aria-pressed="false" title="Read replies aloud"><svg><use href="#mute"/></svg></button>
+      <button class="icon" id="delete" title="Delete chat" aria-label="Delete chat"><svg><use href="#trash"/></svg></button>
+      <a class="icon" id="new" href="{% url 'chat_new' %}" aria-label="New chat"><svg><use href="#plus"/></svg></a>
+    </header>
+    <section id="intro">
+      <canvas id="orb" width="650" height="520" aria-hidden="true"></canvas>
+      <h1>How can I <span>help you?</span></h1>
+    </section>
+    <section id="thread" role="log" aria-label="Messages" aria-live="polite"></section>
+    <div id="composer">
+      <div role="status" id="notice"></div>
+      <form id="ask">
+        {% csrf_token %}
+        <textarea id="prompt" rows="1" maxlength="6000" placeholder="Ask Jarvis anything…" aria-label="Message Jarvis" required></textarea>
+        <button type="button" class="icon" id="voice" title="Dictate a message" aria-label="Dictate a message"><svg><use href="#mic"/></svg></button>
+        <button id="send" disabled aria-label="Send message"><svg><use href="#arrow"/></svg></button>
+      </form>
+      <div id="starters">
+        <button data-prompt="Look up "><svg><use href="#book"/></svg>Look up a topic</button>
+        <button data-prompt="Add task: "><svg><use href="#check"/></svg>Add a task</button>
+        <button data-prompt="Weather in "><svg><use href="#cloud"/></svg>Weather</button>
+        <button data-prompt="Calculate "><svg><use href="#calc"/></svg>Calculate</button>
+      </div>
     </div>
+    <footer>{% if provider == 'builtin' %}<button class="settings">Enable Wikipedia answers</button> · <button class="settings">Connect an AI model</button>{% else %}Jarvis can make mistakes. Check important information.{% endif %}</footer>
+  </main>
 </div>
-
-<input type="hidden" id="conversationId" value="{{ conversation.id }}">
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'js/jarvis.js' %}"></script>
+<dialog id="preferences" aria-labelledby="pref-title">
+  <form method="dialog"><button class="icon" aria-label="Close settings"><svg><use href="#close"/></svg></button></form>
+  <h2 id="pref-title">Settings</h2>
+  <label for="language">Voice language</label>
+  <select id="language"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="hi-IN">Hindi</option><option value="kn-IN">Kannada</option></select>
+  <p>Review dictation before sending. Your browser may process audio online. Built-in commands use English.</p>
+  <h3>Assistant mode</h3>
+  {% if provider == "builtin" %}
+  <label><input type="checkbox" id="wikiQuestions"> Answer topic questions with Wikipedia</label>
+  <p>When enabled, “What is…”, “Who is…”, “Define…”, “Explain…” and “Tell me about…” send the topic to English Wikipedia for a summary.</p>
+  <p>Built-in tools are active. For general questions, configure one option in the server’s <code>.env</code> and restart Django.</p>
+  <p><b>Local Ollama</b> · Run <code>ollama pull llama3.2</code>, start Ollama and set <code>AI_PROVIDER=ollama</code>.</p>
+  <p><b>OpenAI</b> · Set <code>AI_PROVIDER=openai</code> and <code>OPENAI_API_KEY</code>. API usage may cost money. Never paste a key in chat.</p>
+  {% else %}
+  <p>{{ provider|capfirst }} · {{ model }}{% if web_search %} · Web search enabled{% endif %}</p>
+  <p>General questions and recent chat context go to the configured model. To change it, update the server’s <code>.env</code> and restart Django.</p>
+  {% endif %}
+  <h3>Privacy</h3>
+  <p>Chats and tasks are stored on this server for your {% if user.is_authenticated %}account{% else %}browser session{% endif %}. “Look up” sends the topic to Wikipedia. Weather sends the city to Open-Meteo.</p>
+</dialog>
+<dialog id="tasks" aria-labelledby="task-title">
+  <form method="dialog"><button class="icon" aria-label="Close tasks"><svg><use href="#close"/></svg></button></form>
+  <h2 id="task-title">My tasks</h2>
+  <form id="taskForm"><input required maxlength="300" placeholder="Add a task" aria-label="Task title"><button class="primary">Add</button></form>
+  <p role="status" id="taskError"></p><div id="list"></div>
+</dialog>
+<noscript>Enable JavaScript to use Jarvis.</noscript>
+<script src="{% static 'js/orb.js' %}" defer></script>
+<script src="{% static 'js/jarvis.js' %}" defer></script>
 {% endblock %}
