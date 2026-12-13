@@ -1,0 +1,119 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#090c13">
+  <title>Jarvis · Personal assistant</title>
+  <link rel="icon" href="/static/images/mark.svg">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 4l18 8-18 8 3-8zM6 12h15"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M8 19a5 5 0 1 1 .4-10A6 6 0 0 1 20 12a4 4 0 0 1-2 7Z"/><path d="M3 4l1 1m4-3v2m-7 5h2"/></symbol>
+  <symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M9 7h6m-6 5h.5m5 0h.5m-6 5h.5m5 0h.5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z M16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M5 17a9 9 0 1 1 4 3l-6 1Z"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5q0-2-3-2H6q-3 0-3 3v6q0 3 2 3"/></symbol>
+</svg>
+<div id="app">
+  <aside id="sidebar" aria-label="Workspace">
+    <div class="brand"><img src="/static/images/mark.svg" alt="">JARVIS
+      <button class="icon" id="collapse" aria-label="Close sidebar"><svg><use href="#menu"/></svg></button>
+    </div>
+    <a class="primary" href="/"><svg><use href="#plus"/></svg>New chat</a>
+    <button class="row" id="openTasks"><svg><use href="#check"/></svg>My tasks <span id="count">0</span></button>
+    <h2>Recent chats</h2>
+    <nav id="history" aria-label="Recent chats">
+      <p id="empty">Your conversations will appear here.</p>
+    </nav>
+    <div class="bottom">
+      <button class="row settings"><svg><use href="#sliders"/></svg>Settings</button>
+      
+    </div>
+  </aside>
+  <button id="shade" aria-label="Dismiss sidebar"></button>
+  <main data-id="" class="fresh">
+    <header>
+      <button class="icon" id="expand" aria-label="Open sidebar"><svg><use href="#menu"/></svg></button>
+      <button class="mode settings"><span></span><b id="localMode">Choose AI</b><svg><use href="#chev"/></svg></button>
+      <button class="icon" id="audio" aria-label="Read replies aloud" aria-pressed="false" title="Read replies aloud"><svg><use href="#mute"/></svg></button>
+      <button class="icon" id="delete" title="Delete chat" aria-label="Delete chat"><svg><use href="#trash"/></svg></button>
+      <a class="icon" id="new" href="/" aria-label="New chat"><svg><use href="#plus"/></svg></a>
+    </header>
+    <section id="intro">
+      <canvas id="orb" width="650" height="520" aria-hidden="true"></canvas>
+      <h1>How can I <span>help you?</span></h1>
+    </section>
+    <section id="thread" role="log" aria-label="Messages" aria-live="polite"></section>
+    <div id="composer">
+      <div role="status" id="notice"></div>
+      <form id="ask">
+        <textarea id="prompt" rows="1" maxlength="6000" placeholder="Ask Jarvis anything…" aria-label="Message Jarvis" required></textarea>
+        <button type="button" class="icon" id="voice" title="Dictate a message" aria-label="Dictate a message"><svg><use href="#mic"/></svg></button>
+        <button id="send" disabled aria-label="Send message"><svg><use href="#arrow"/></svg></button>
+      </form>
+      <div id="starters">
+        <button data-prompt="Look up "><svg><use href="#book"/></svg>Look up a topic</button>
+        <button data-prompt="Add task: "><svg><use href="#check"/></svg>Add a task</button>
+        <button data-prompt="Weather in "><svg><use href="#cloud"/></svg>Weather</button>
+        <button data-prompt="Calculate "><svg><use href="#calc"/></svg>Calculate</button>
+      </div>
+    </div>
+    <footer><button class="settings" id="engineNote">Set up on-device AI</button> · <span>Chats stay in this browser</span></footer>
+  </main>
+</div>
+<dialog id="preferences" aria-labelledby="pref-title">
+  <form method="dialog"><button class="icon" aria-label="Close settings"><svg><use href="#close"/></svg></button></form>
+  <h2 id="pref-title">Settings</h2>
+  <label for="engine">Assistant mode</label>
+  <select id="engine">
+    <option value="4B">Qwen 3.5 4B · Browser</option>
+    <option value="0.8B">Qwen 3.5 0.8B · Smaller download</option>
+    <option value="cpu">Qwen 2.5 0.5B · CPU</option>
+    <option value="ollama">Ollama · This computer</option>
+    <option value="tools">Built-in tools only</option>
+  </select>
+  <p id="explanation"></p>
+  <details id="mac" hidden><summary>Connect Ollama on a Mac</summary>
+    <p>Install Ollama and run <code>ollama pull qwen3.5:4b</code>. Allow this site in Ollama by running the following in Terminal. Quit and reopen Ollama, then choose Connect. Your browser may ask for local network access.</p>
+    <code class="snippet" id="origin"></code>
+  </details>
+  <button class="primary" id="enable">Enable AI</button>
+  <p id="status" role="status"></p>
+  <h3>Lookups</h3>
+  <label><input id="wikiQuestions" type="checkbox"> Use Wikipedia for topic questions</label>
+  <p>When enabled, questions like “What is Django?” send the topic to English Wikipedia.</p>
+    <label for="language">Voice language</label>
+  <select id="language"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="hi-IN">Hindi</option><option value="kn-IN">Kannada</option></select>
+  <p>Review dictation before sending. Your browser may process audio online. Built-in commands use English.</p>
+
+  <h3>Privacy</h3>
+  <p>Messages and tasks are saved in this browser on this device. Clearing site data removes them. “Look up” sends a topic to Wikipedia and weather sends a city to Open-Meteo. Check important answers.</p>
+</dialog>
+<dialog id="tasks" aria-labelledby="task-title">
+  <form method="dialog"><button class="icon" aria-label="Close tasks"><svg><use href="#close"/></svg></button></form>
+  <h2 id="task-title">My tasks</h2>
+  <form id="taskForm"><input required maxlength="300" placeholder="Add a task" aria-label="Task title"><button class="primary">Add</button></form>
+  <p role="status" id="taskError"></p><div id="list"></div>
+</dialog>
+<noscript>Enable JavaScript to use Jarvis.</noscript>
+<script src="/static/js/orb.js" defer></script>
+<script src="/static/js/tools.js" defer></script>
+<script src="/static/js/jarvis.js" defer></script>
+
+</body>
+</html>

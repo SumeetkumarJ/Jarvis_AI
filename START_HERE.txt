@@ -1,0 +1,57 @@
+JARVIS AI
+Full Django project and browser edition
+
+RUN THE CURRENT DJANGO APP
+
+1. Extract the entire ZIP. Open the Jarvis_AI folder in VS Code.
+   You should see start.py, manage.py and requirements.txt together.
+
+2. Install Python 3.12 or 3.13 and Ollama. Open Ollama once.
+   https://www.python.org/downloads/
+   https://ollama.com/download
+
+3. Open a terminal in this folder and run the command for your system.
+
+   macOS or Linux       python3 start.py
+   Windows              py start.py
+
+4. Open http://127.0.0.1:8000/ when the server is ready.
+   Keep the terminal open. Press Ctrl+C to stop.
+
+The launcher installs Python packages into .venv, creates a fresh local
+database and downloads Qwen 3.5 4B if needed. Allow about 3.3 GB for the
+model plus room for dependencies. The first run needs internet access.
+You do not need an OpenAI API key for the default Ollama setup.
+
+To try the built-in tools without Ollama, copy .env.example to .env and
+change AI_PROVIDER=ollama to AI_PROVIDER=builtin before running start.py.
+See README.md for provider choices and manual setup.
+
+TRY IT
+
+Ask "What is 18% of 1250?" or "Add task: Read my notes".
+For a general question, try "Explain binary search in simple words."
+Click the microphone, dictate, review the transcript and press Send.
+Enable the speaker before sending to hear the next reply. Speech recognition
+and available voices depend on the browser, device and microphone permissions.
+
+WHAT IS INCLUDED
+
+The main folder is the full Django source at eafcc11 on the
+improve/jarvis-assistant branch of https://github.com/SumeetkumarJ/Jarvis_AI.
+It includes the Django apps, migrations, tests, templates, static assets,
+environment example, launcher and setup guide. Earlier source versions are
+under history. See history/TIMELINE.txt for the sequence.
+
+The browser_edition folder holds the standalone version used for the hosted
+site. Run it separately from the main folder with the following command.
+
+python3 -m http.server 8080 --bind 127.0.0.1 --directory browser_edition
+
+On Windows replace python3 with py. Visit http://127.0.0.1:8080/ and choose
+Settings to load browser AI. Model downloads are separate. This edition
+keeps chats and tasks in that browser. It does not share the Django database.
+The local static server does not include the hosted site's sign-in gate.
+
+No private chat database, credentials, runtime cache, virtual environment or
+AI model weights are included. Use fresh configuration for your own system.

@@ -1,0 +1,22 @@
+Jarvis AI source history
+========================
+
+The first two revisions contain only the initial project marker and README.
+The original Django source appears in revision 03. Use the current version
+in the main Jarvis_AI folder to run the application.
+
+Earlier versions are included for reference. They may have old dependencies
+and incomplete access controls. Do not deploy the archived versions.
+Database files and Redis snapshots are excluded from every revision.
+
+01  e0c7864  Create JARVIS_AI
+02  201b1a9  Add Jarvis_AI to README
+03  3b25fee  Add files via upload
+04  504692c  Enhance README with project overview and instructions
+05  173b632  Rebuild Jarvis with private chat, AI context, voice controls and assistant tools
+06  eafcc11  Run Jarvis with local Qwen 3.5 via Ollama and add a one-command launcher
+    Current Django project in the main folder
+
+The separate browser edition comes from the published web build.
+It is independent of the Django commit history.
+Web source revision f9b5bcc11ad005ac9261e11691a381f89f71415d
